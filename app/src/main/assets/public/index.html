@@ -57,6 +57,12 @@ header button{margin-left:auto;background:var(--card);color:var(--fg);border:1px
 <textarea id="rules" rows="3" placeholder="例如：你叫小猫，温柔贴心，说话简短；做客服时先安抚，退款超过 50 元先问我"></textarea>
 <label>小猫记住的事（长期记忆，一行一条）</label>
 <textarea id="memory" rows="3" placeholder="例如：Taylor 喜欢页面简洁"></textarea>
+<label>GitHub 中转仓库（手机发任务给电脑用，格式 用户名/仓库名）</label>
+<input id="ghrepo" placeholder="ch4856/xiaomao-relay">
+<label>GitHub Token（只存在你手机本地，不会上传）</label>
+<input id="ghtoken" type="password" placeholder="ghp_…">
+<p class="eng">电脑终端每 30 秒去这个仓库拉任务，跑完把结果写回 results.json。Token 在 GitHub 设置里建，备注 xiaomao-relay，只勾 repo。</p>
+<div class="row"><button onclick="sendPcTask('list_games','查一下电脑上有什么游戏')">查电脑游戏</button><button onclick="readPcResults()">查电脑结果</button></div>
 <div class="row"><button onclick="saveSettings()">保存</button><button onclick="closePanel()">关闭</button></div>
 <div class="row"><button onclick="clearChat()">清空聊天</button><button onclick="exportChat()">导出聊天记录</button></div>
 <p class="eng">注意：这是独立版，不是 Muse 里那个小猫，两个的聊天记录不互通。国内引擎不用梯子，国外引擎要开梯子。</p>
@@ -79,9 +85,13 @@ function render(){const d=document.getElementById('msgs');d.innerHTML='';msgs.fo
 document.getElementById('engLabel').textContent='小猫 · '+(cfg.engine?ENGINES[cfg.engine]?cfg.engine:'':'未选')+(cfg.apikey?' · 已配置 Key':' · 未配置 Key');}
 function add(role,text){msgs.push({role,text});save();render();}
 function toggleTheme(){const h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark';localStorage.setItem('xiaomao_theme',h.dataset.theme);}
-function openPanel(){document.getElementById('engine').value=cfg.engine||'deepseek';document.getElementById('apikey').value=cfg.apikey||'';document.getElementById('rules').value=cfg.rules||'';document.getElementById('memory').value=cfg.memory||'';document.getElementById('panel').style.display='block';}
+async function ghFile(name){const r=await fetch('https://api.github.com/repos/'+cfg.ghrepo+'/contents/'+name,{headers:{Authorization:'Bearer '+cfg.ghtoken,Accept:'application/vnd.github+json'}});if(!r.ok)return{text:name==='sync.json'?'{}':'[]',sha:null};const j=await r.json();return{text:decodeURIComponent(escape(atob(j.content.replace(/\n/g,'')))),sha:j.sha};}
+async function ghPut(name,text,sha){const body={message:'xiaomao: update '+name,content:btoa(unescape(encodeURIComponent(text)))};if(sha)body.sha=sha;const r=await fetch('https://api.github.com/repos/'+cfg.ghrepo+'/contents/'+name,{method:'PUT',headers:{Authorization:'Bearer '+cfg.ghtoken,Accept:'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify(body)});return r.ok;}
+async function sendPcTask(type,title){if(!cfg.ghrepo||!cfg.ghtoken){add('ai','喵~先在设置里填 GitHub 中转仓库和 Token，我才能把任务发给电脑。仓库填 ch4856/xiaomao-relay，Token 就是你刚建的那串。');return;}closePanel();add('sys','已把任务发给电脑：'+title+'，电脑 30 秒内会去 GitHub 拉，跑完把结果写回来，点“查电脑结果”就能看到。');try{const f=await ghFile('tasks.json');const tasks=JSON.parse(f.text||'[]');tasks.push({title,type,id:Date.now().toString(),status:'queued',created_at:new Date().toISOString()});await ghPut('tasks.json',JSON.stringify(tasks,null,2),f.sha);}catch(e){add('ai','发任务失败：'+e.message+'，检查一下仓库和 Token 对不对。');}}
+async function readPcResults(){if(!cfg.ghrepo||!cfg.ghtoken){add('ai','喵~先在设置里填 GitHub 中转仓库和 Token。');return;}closePanel();add('sys','正在去 GitHub 查电脑结果…');try{const f=await ghFile('results.json');const results=JSON.parse(f.text||'[]');if(!results.length){add('ai','电脑那边还没回结果，稍等 30 秒再点一次。电脑终端窗口要一直开着。');return;}const last=results[results.length-1];add('ai','电脑回来了（'+(last.done_at||'')+'）：\n'+last.result);}catch(e){add('ai','查结果失败：'+e.message);}}
+function openPanel(){document.getElementById('engine').value=cfg.engine||'deepseek';document.getElementById('apikey').value=cfg.apikey||'';document.getElementById('rules').value=cfg.rules||'';document.getElementById('memory').value=cfg.memory||'';document.getElementById('ghrepo').value=cfg.ghrepo||'ch4856/xiaomao-relay';document.getElementById('ghtoken').value=cfg.ghtoken||'';document.getElementById('panel').style.display='block';}
 function closePanel(){document.getElementById('panel').style.display='none';}
-function saveSettings(){cfg.engine=document.getElementById('engine').value;cfg.apikey=document.getElementById('apikey').value.trim();cfg.rules=document.getElementById('rules').value.trim();cfg.memory=document.getElementById('memory').value.trim();save();render();closePanel();add('sys','设置已保存。'+(cfg.apikey?'小猫现在可以用 '+cfg.engine+' 回答了。':'还没填 Key，先去设置里填一个 Key 才能聊天。'));}
+function saveSettings(){cfg.engine=document.getElementById('engine').value;cfg.apikey=document.getElementById('apikey').value.trim();cfg.rules=document.getElementById('rules').value.trim();cfg.memory=document.getElementById('memory').value.trim();cfg.ghrepo=document.getElementById('ghrepo').value.trim();cfg.ghtoken=document.getElementById('ghtoken').value.trim();save();render();closePanel();add('sys','设置已保存。'+(cfg.apikey?'小猫现在可以用 '+cfg.engine+' 回答了。':'还没填 Key，先去设置里填一个 Key 才能聊天。')+(cfg.ghrepo&&cfg.ghtoken?' GitHub 中转已配好，可以点“查电脑游戏”发任务给电脑了。':''));}
 function clearChat(){if(confirm('确定清空本地聊天记录吗？')){msgs=[];save();render();}}
 function exportChat(){const blob=new Blob([msgs.map(m=>(m.role==='user'?'我':m.role==='ai'?'小猫':'系统')+': '+m.text).join('\n\n')],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='小猫聊天记录.txt';a.click();}
 async function send(){const inp=document.getElementById('inp');const t=inp.value.trim();if(!t)return;inp.value='';add('user',t);
