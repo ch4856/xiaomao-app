@@ -1,0 +1,16 @@
+{
+  "appId": "com.taylor.xiaomao",
+  "appName": "小猫",
+  "webDir": "app/src/main/assets/public",
+  "server": {
+    "cleartext": true
+  }
+}
+
+
+
+
+
+
+
+
