@@ -1,0 +1,20 @@
+{
+  "name": "小猫",
+  "short_name": "小猫",
+  "description": "小猫 AI 个人助手",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": []
+}
+
+
+
+
+
+
+
+
+
+
