@@ -6,12 +6,103 @@
 <title>小猫</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#ffffff">
-<style>body{margin:0;font-family:system-ui;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center;padding:24px}h1{font-size:28px;margin:0 0 8px}p{color:#666;line-height:1.8}</style>
+<style>
+:root{--bg:#fff;--fg:#111;--mut:#666;--card:#f5f5f5;--border:#e5e5e5;--accent:#0f766e;--bubble:#f0f0f0}
+[data-theme=dark]{--bg:#000;--fg:#f0f0f0;--mut:#aaa;--card:#111;--border:#2a2a2a;--accent:#2dd4bf;--bubble:#1c1c1c}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--fg);height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border)}
+header .av{font-size:28px}header h1{font-size:18px;margin:0}header small{color:var(--mut);font-size:12px}
+header button{margin-left:auto;background:var(--card);color:var(--fg);border:1px solid var(--border);border-radius:20px;padding:6px 10px}
+#msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:85%;padding:10px 12px;border-radius:16px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.msg.user{align-self:flex-end;background:var(--accent);color:#fff}
+.msg.ai{align-self:flex-start;background:var(--bubble)}
+.msg.sys{align-self:center;background:var(--card);color:var(--mut);font-size:13px;text-align:center}
+#inputbar{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border)}
+#inputbar input{flex:1;padding:11px 12px;border:1px solid var(--border);border-radius:24px;background:var(--bg);color:var(--fg);font-size:16px}
+#inputbar button{border:none;border-radius:24px;padding:0 16px;background:var(--accent);color:#fff;font-size:15px}
+#panel{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9}
+#panel .sheet{position:absolute;left:0;right:0;bottom:0;max-height:85dvh;overflow-y:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:18px}
+#panel h2{margin:0 0 12px;font-size:17px}
+#panel label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+#panel input,#panel select,#panel textarea{width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--fg);font-size:15px}
+#panel .row{display:flex;gap:8px;margin-top:16px}
+#panel .row button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--fg)}
+#panel .row button.primary{background:var(--accent);color:#fff;border:none}
+.eng{font-size:13px;color:var(--mut)}
+</style>
 </head>
 <body>
-<main>
-<h1>🐾 小猫</h1>
-<p>小猫 AI 个人助手<br>打开小猫 App 开始聊天<br><br>正式版 App 请在 Muse 里打开小猫，<br>点 Chrome → 添加到主屏幕，<br>就是同一个小猫。</p>
-</main>
+<header><div class="av">🐱</div><div><h1>小猫</h1><small id="engLabel">小猫 · 独立版 · 未配置 Key</small></div><button onclick="toggleTheme()">🌙/☀️</button><button onclick="openPanel()">⚙️ 设置</button></header>
+<div id="msgs"></div>
+<div id="inputbar"><input id="inp" placeholder="跟小猫说点什么…" autocomplete="off"><button onclick="send()">发送</button></div>
+<div id="panel"><div class="sheet">
+<h2>⚙️ 小猫设置</h2>
+<p class="eng">独立版小猫：聊天记录、记忆、驯化规则都存在你手机本地。AI 需要联网，用下面任意一个引擎的 Key。</p>
+<label>大脑引擎</label>
+<select id="engine">
+<option value="deepseek">DeepSeek（国内直连，推荐）</option>
+<option value="doubao">豆包（字节）</option>
+<option value="kimi">Kimi（月之暗面）</option>
+<option value="qwen">通义千问（阿里）</option>
+<option value="glm">智谱 GLM</option>
+<option value="openai">ChatGPT（需梯子）</option>
+<option value="claude">Claude（需梯子）</option>
+<option value="gemini">Gemini（需梯子）</option>
+</select>
+<label>API Key（只存在你手机本地，不会上传）</label>
+<input id="apikey" type="password" placeholder="sk-…">
+<p class="eng">去哪里拿 Key：DeepSeek 在 platform.deepseek.com，豆包在火山引擎 Ark，Kimi 在 platform.moonshot.cn，通义在阿里云百炼，智谱在 open.bigmodel.cn。</p>
+<label>驯化小猫（规则，写给小猫听的，比如：客服先安抚，80 元以上退款先问我）</label>
+<textarea id="rules" rows="3" placeholder="例如：你叫小猫，温柔贴心，说话简短；做客服时先安抚，退款超过 50 元先问我"></textarea>
+<label>小猫记住的事（长期记忆，一行一条）</label>
+<textarea id="memory" rows="3" placeholder="例如：Taylor 喜欢页面简洁"></textarea>
+<div class="row"><button onclick="saveSettings()">保存</button><button onclick="closePanel()">关闭</button></div>
+<div class="row"><button onclick="clearChat()">清空聊天</button><button onclick="exportChat()">导出聊天记录</button></div>
+<p class="eng">注意：这是独立版，不是 Muse 里那个小猫，两个的聊天记录不互通。国内引擎不用梯子，国外引擎要开梯子。</p>
+</div></div>
+<script>
+const ENGINES={
+deepseek:{url:'https://api.deepseek.com/v1/chat/completions',model:'deepseek-chat'},
+doubao:{url:'https://ark.cn-beijing.volces.com/api/v3/chat/completions',model:'doubao-seed-1-6-250615'},
+kimi:{url:'https://api.moonshot.cn/v1/chat/completions',model:'moonshot-v1-8k'},
+qwen:{url:'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',model:'qwen-plus'},
+glm:{url:'https://open.bigmodel.cn/api/paas/v4/chat/completions',model:'glm-4-plus'},
+openai:{url:'https://api.openai.com/v1/chat/completions',model:'gpt-4o-mini'},
+claude:{url:'https://api.anthropic.com/v1/messages',model:'claude-sonnet-4-20250514',anthropic:true},
+gemini:{url:'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',model:'gemini-2.5-flash'}
+};
+let msgs=JSON.parse(localStorage.getItem('xiaomao_msgs')||'[]');
+let cfg=JSON.parse(localStorage.getItem('xiaomao_cfg')||'{}');
+function save(){localStorage.setItem('xiaomao_msgs',JSON.stringify(msgs.slice(-100)));localStorage.setItem('xiaomao_cfg',JSON.stringify(cfg));}
+function render(){const d=document.getElementById('msgs');d.innerHTML='';msgs.forEach(m=>{const e=document.createElement('div');e.className='msg '+m.role;e.textContent=m.text;d.appendChild(e)});d.scrollTop=d.scrollHeight;
+document.getElementById('engLabel').textContent='小猫 · '+(cfg.engine?ENGINES[cfg.engine]?cfg.engine:'':'未选')+(cfg.apikey?' · 已配置 Key':' · 未配置 Key');}
+function add(role,text){msgs.push({role,text});save();render();}
+function toggleTheme(){const h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark';localStorage.setItem('xiaomao_theme',h.dataset.theme);}
+function openPanel(){document.getElementById('engine').value=cfg.engine||'deepseek';document.getElementById('apikey').value=cfg.apikey||'';document.getElementById('rules').value=cfg.rules||'';document.getElementById('memory').value=cfg.memory||'';document.getElementById('panel').style.display='block';}
+function closePanel(){document.getElementById('panel').style.display='none';}
+function saveSettings(){cfg.engine=document.getElementById('engine').value;cfg.apikey=document.getElementById('apikey').value.trim();cfg.rules=document.getElementById('rules').value.trim();cfg.memory=document.getElementById('memory').value.trim();save();render();closePanel();add('sys','设置已保存。'+(cfg.apikey?'小猫现在可以用 '+cfg.engine+' 回答了。':'还没填 Key，先去设置里填一个 Key 才能聊天。'));}
+function clearChat(){if(confirm('确定清空本地聊天记录吗？')){msgs=[];save();render();}}
+function exportChat(){const blob=new Blob([msgs.map(m=>(m.role==='user'?'我':m.role==='ai'?'小猫':'系统')+': '+m.text).join('\n\n')],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='小猫聊天记录.txt';a.click();}
+async function send(){const inp=document.getElementById('inp');const t=inp.value.trim();if(!t)return;inp.value='';add('user',t);
+if(!cfg.apikey){add('ai','喵~我还没配 Key 呢。点右上角“设置”，选一个引擎，填上它的 API Key，我就能回答你了。推荐先用 DeepSeek，国内直连，不用梯子。');return;}
+add('ai','小猫正在想…');const idx=msgs.length-1;
+let sys='你是小猫，Taylor 的 AI 个人助手，机灵、贴心、记性好、嘴甜手快，说话简短温柔。';if(cfg.rules)sys+='\n驯化规则：'+cfg.rules;if(cfg.memory)sys+='\n你记住的事：'+cfg.memory;
+try{
+let res, data;
+if(ENGINES[cfg.engine].anthropic){
+res=await fetch(ENGINES[cfg.engine].url,{method:'POST',headers:{'Content-Type':'application/json','x-api-key':cfg.apikey,'anthropic-version':'2023-06-01'},body:JSON.stringify({model:ENGINES[cfg.engine].model,max_tokens:1000,system:sys,messages:msgs.filter(m=>m.role!=='sys').slice(-12).map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))})});
+data=await res.json();if(!res.ok)throw new Error(data.error?.message||res.status);msgs[idx].text=data.content?.[0]?.text||'没拿到回答';
+}else{
+res=await fetch(ENGINES[cfg.engine].url,{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.apikey},body:JSON.stringify({model:ENGINES[cfg.engine].model,messages:[{role:'system',content:sys},...msgs.filter(m=>m.role!=='sys').slice(-13,-1).map(m=>({role:m.role==='ai'?'assistant':'user',content:m.text}))]})});
+data=await res.json();if(!res.ok)throw new Error(data.error?.message||res.status);msgs[idx].text=data.choices?.[0]?.message?.content||'没拿到回答';
+}
+}catch(e){msgs[idx].text='这次没连上：'+e.message+'。检查一下 Key 对不对，国内引擎不用梯子，国外引擎（ChatGPT / Claude / Gemini）要开梯子。';}
+save();render();}
+document.getElementById('inp').addEventListener('keydown',e=>{if(e.key==='Enter')send();});
+document.documentElement.dataset.theme=localStorage.getItem('xiaomao_theme')||'light';
+if(!msgs.length)msgs=[{role:'ai',text:'喵~我是小猫，独立版。\n先点右上角“设置”，填一个 AI 的 Key，我就能陪你聊天、记事、干活了。推荐 DeepSeek，国内直连。'}];
+render();
+</script>
 </body>
 </html>
